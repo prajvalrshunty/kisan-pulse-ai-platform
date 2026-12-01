@@ -27,8 +27,8 @@ DHT dht(DHTPIN, DHTTYPE);
 
 // Active crop & threshold limits (synchronized from Kisan Pulse AI website)
 String activeCrop = "Tomato";
-float tempMin = 13.0;
-float tempMax = 21.0;
+float tempMin = 10.0;
+float tempMax = 13.0;
 float humMin = 85.0;
 float humMax = 90.0;
 

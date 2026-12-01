@@ -52,14 +52,14 @@ describe('cropStorageConfig & IoT risk engine', () => {
     const expected = [
       'Tomato',
       'Potato',
-      'Onion',
+      'Onion (dry bulb)',
       'Carrot',
       'Cabbage',
       'Cauliflower',
       'Green Chilli',
       'Brinjal',
       'Cucumber',
-      'Beans',
+      'Beans (green/snap)',
       'Spinach',
       'Capsicum',
       CUSTOM_VEGETABLE_ID,
@@ -67,9 +67,9 @@ describe('cropStorageConfig & IoT risk engine', () => {
     expect(CROP_STORAGE_REFERENCES.map((c) => c.name)).toEqual(expected);
 
     const tomato = CROP_STORAGE_REFERENCES.find((c) => c.name === 'Tomato')!;
-    const onion = CROP_STORAGE_REFERENCES.find((c) => c.name === 'Onion')!;
-    expect(tomato.humMin).not.toBe(onion.humMin);
-    expect(tomato.tempMin).not.toBe(onion.tempMin);
+    expect([tomato.tempMin, tomato.tempMax, tomato.humMin, tomato.humMax]).toEqual([10, 13, 85, 90]);
+    const onion = CROP_STORAGE_REFERENCES.find((c) => c.name === 'Onion (dry bulb)')!;
+    expect([onion.tempMin, onion.tempMax, onion.humMin, onion.humMax]).toEqual([0, 2, 65, 70]);
   });
 
   it('validates that min limits are strictly lower than max limits and custom vegetable requires a name', () => {

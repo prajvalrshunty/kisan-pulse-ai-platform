@@ -6,6 +6,7 @@ import {
   Clock,
   Droplets,
   MonitorCheck,
+  Plus,
   Radio,
   RefreshCw,
   RotateCcw,
@@ -15,6 +16,7 @@ import {
   SlidersHorizontal,
   Sprout,
   Thermometer,
+  Trash2,
   Wifi,
   WifiOff,
 } from 'lucide-react';
@@ -33,6 +35,16 @@ interface WarehouseIotCardProps {
   marketCropName?: string;
   t: TranslationStrings;
   isDark?: boolean;
+}
+
+const CUSTOM_CROPS_STORAGE_KEY = 'kisan-pulse-custom-crops';
+
+interface CustomCropRow {
+  name: string;
+  tempMin: number;
+  tempMax: number;
+  humMin: number;
+  humMax: number;
 }
 
 export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: WarehouseIotCardProps) {
@@ -65,6 +77,31 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
   const [syncing, setSyncing] = useState(false);
   const [syncFeedback, setSyncFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
+  // Saved custom vegetable rows + inline custom table row inputs
+  const [customRows, setCustomRows] = useState<CustomCropRow[]>(() => {
+    if (typeof window === 'undefined') return [];
+    try {
+      const raw = window.localStorage.getItem(CUSTOM_CROPS_STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as CustomCropRow[];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [tableCustomName, setTableCustomName] = useState<string>('');
+  const [tableCustomTMin, setTableCustomTMin] = useState<string>('10');
+  const [tableCustomTMax, setTableCustomTMax] = useState<string>('25');
+  const [tableCustomHMin, setTableCustomHMin] = useState<string>('60');
+  const [tableCustomHMax, setTableCustomHMax] = useState<string>('85');
+
+  const persistCustomRows = (rows: CustomCropRow[]) => {
+    setCustomRows(rows);
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem(CUSTOM_CROPS_STORAGE_KEY, JSON.stringify(rows));
+    }
+  };
+
   // Initialize form from backend state on first successful response
   useEffect(() => {
     if (!sensor || initializedFromServer.current) return;
@@ -72,20 +109,73 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
     if (matched && matched.id !== CUSTOM_VEGETABLE_ID) {
       setSelectedCropOption(matched.id);
       setCustomCropName('');
+      setTempMin(String(matched.tempMin));
+      setTempMax(String(matched.tempMax));
+      setHumMin(String(matched.humMin));
+      setHumMax(String(matched.humMax));
     } else if (sensor.crop) {
       setSelectedCropOption(CUSTOM_VEGETABLE_ID);
       setCustomCropName(sensor.crop);
+      setTempMin(String(sensor.tempMin));
+      setTempMax(String(sensor.tempMax));
+      setHumMin(String(sensor.humMin));
+      setHumMax(String(sensor.humMax));
     }
-    setTempMin(String(sensor.tempMin));
-    setTempMax(String(sensor.tempMax));
-    setHumMin(String(sensor.humMin));
-    setHumMax(String(sensor.humMax));
     initializedFromServer.current = true;
   }, [sensor]);
+
+  const applyAndSyncThresholds = async (
+    cropName: string,
+    tMinNum: number,
+    tMaxNum: number,
+    hMinNum: number,
+    hMaxNum: number
+  ) => {
+    setSyncing(true);
+    const result = await saveThresholds({
+      crop: cropName,
+      temp_min: tMinNum,
+      temp_max: tMaxNum,
+      hum_min: hMinNum,
+      hum_max: hMaxNum,
+    });
+    setSyncing(false);
+
+    if (result.ok) {
+      setSyncFeedback({
+        ok: true,
+        message: result.syncLcd
+          ? `Auto-applied ${cropName} (${tMinNum}–${tMaxNum}°C, ${hMinNum}–${hMaxNum}%) & synced Arduino LCD.`
+          : `Auto-applied ${cropName} (${tMinNum}–${tMaxNum}°C, ${hMinNum}–${hMaxNum}%) to Flask backend.`,
+      });
+    } else {
+      setSyncFeedback({
+        ok: false,
+        message: result.error || 'Failed to synchronize configuration with Flask backend.',
+      });
+    }
+  };
 
   const handleVegetableChange = (nextOption: string) => {
     setSelectedCropOption(nextOption);
     setSyncFeedback(null);
+
+    const savedCustom = customRows.find((r) => r.name.toLowerCase() === nextOption.toLowerCase());
+    if (savedCustom) {
+      setCustomCropName(savedCustom.name);
+      setTempMin(String(savedCustom.tempMin));
+      setTempMax(String(savedCustom.tempMax));
+      setHumMin(String(savedCustom.humMin));
+      setHumMax(String(savedCustom.humMax));
+      void applyAndSyncThresholds(
+        savedCustom.name,
+        savedCustom.tempMin,
+        savedCustom.tempMax,
+        savedCustom.humMin,
+        savedCustom.humMax
+      );
+      return;
+    }
 
     const preset = findCropPreset(nextOption);
     if (preset && nextOption !== CUSTOM_VEGETABLE_ID) {
@@ -94,6 +184,13 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
       setHumMin(String(preset.humMin));
       setHumMax(String(preset.humMax));
       setCustomCropName('');
+      void applyAndSyncThresholds(
+        preset.name,
+        preset.tempMin,
+        preset.tempMax,
+        preset.humMin,
+        preset.humMax
+      );
     }
   };
 
@@ -101,8 +198,9 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
     e.preventDefault();
     setSyncFeedback(null);
 
+    const isSavedCustom = customRows.some((r) => r.name.toLowerCase() === selectedCropOption.toLowerCase());
     const validation = validateStorageThresholds({
-      selectedOption: selectedCropOption,
+      selectedOption: isSavedCustom ? selectedCropOption : selectedCropOption,
       customCropName,
       tempMin,
       tempMax,
@@ -118,29 +216,54 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
       return;
     }
 
-    setSyncing(true);
-    const result = await saveThresholds({
-      crop: validation.resolvedCrop,
-      temp_min: validation.tempMin,
-      temp_max: validation.tempMax,
-      hum_min: validation.humMin,
-      hum_max: validation.humMax,
-    });
-    setSyncing(false);
+    await applyAndSyncThresholds(
+      validation.resolvedCrop,
+      validation.tempMin,
+      validation.tempMax,
+      validation.humMin,
+      validation.humMax
+    );
+  };
 
-    if (result.ok) {
-      setSyncFeedback({
-        ok: true,
-        message: result.syncLcd
-          ? `Saved ${validation.resolvedCrop} thresholds & synchronized Arduino LCD.`
-          : `Saved ${validation.resolvedCrop} thresholds to Flask backend (Arduino LCD will sync once serial connects).`,
-      });
-    } else {
+  const handleAddCustomTableRow = async () => {
+    setSyncFeedback(null);
+    const validation = validateStorageThresholds({
+      selectedOption: CUSTOM_VEGETABLE_ID,
+      customCropName: tableCustomName,
+      tempMin: tableCustomTMin,
+      tempMax: tableCustomTMax,
+      humMin: tableCustomHMin,
+      humMax: tableCustomHMax,
+    });
+
+    if (!validation.valid) {
       setSyncFeedback({
         ok: false,
-        message: result.error || 'Failed to synchronize configuration with Flask backend.',
+        message: validation.error || 'Invalid custom vegetable threshold values.',
       });
+      return;
     }
+
+    const newRow: CustomCropRow = {
+      name: validation.resolvedCrop,
+      tempMin: validation.tempMin,
+      tempMax: validation.tempMax,
+      humMin: validation.humMin,
+      humMax: validation.humMax,
+    };
+
+    const filtered = customRows.filter((r) => r.name.toLowerCase() !== newRow.name.toLowerCase());
+    persistCustomRows([...filtered, newRow]);
+
+    setSelectedCropOption(newRow.name);
+    setCustomCropName(newRow.name);
+    setTempMin(String(newRow.tempMin));
+    setTempMax(String(newRow.tempMax));
+    setHumMin(String(newRow.humMin));
+    setHumMax(String(newRow.humMax));
+    setTableCustomName('');
+
+    await applyAndSyncThresholds(newRow.name, newRow.tempMin, newRow.tempMax, newRow.humMin, newRow.humMax);
   };
 
   const isConnected =
@@ -457,14 +580,14 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
       <IotSensorCharts history={history} sensor={sensor} connectionState={connectionState} isDark={isDark} />
 
       {/* 4. DEDICATED CROP STORAGE CONFIGURATION SECTION */}
-      <div className="rounded-xl border border-[#DCE5DE] bg-[#F6F8F5] p-4 dark:border-neutral-800">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="space-y-4 rounded-xl border border-[#DCE5DE] bg-[#F6F8F5] p-4 dark:border-neutral-800">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <SlidersHorizontal className="h-4 w-4 text-[#1E6B43]" />
             <h3 className="text-sm font-bold text-[#113825]">Crop Storage Configuration & Arduino LCD Sync</h3>
           </div>
           <span className="rounded-full border border-[#DCE5DE] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#5F6E64] dark:border-neutral-700 dark:bg-neutral-900">
-            Reference Values Loaded • All 4 Limits Editable
+            Select Vegetable to Auto-Fill & Sync • Custom Table at Bottom
           </span>
         </div>
 
@@ -480,11 +603,17 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 onChange={(e) => handleVegetableChange(e.target.value)}
                 className="w-full rounded-lg border border-[#D4DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
               >
-                {CROP_STORAGE_REFERENCES.map((crop) => (
+                {CROP_STORAGE_REFERENCES.filter((c) => c.id !== CUSTOM_VEGETABLE_ID).map((crop) => (
                   <option key={crop.id} value={crop.id}>
-                    {crop.name}
+                    {crop.name} ({crop.tempMin}–{crop.tempMax}°C, {crop.humMin}–{crop.humMax}%)
                   </option>
                 ))}
+                {customRows.map((c) => (
+                  <option key={`custom-${c.name}`} value={c.name}>
+                    {c.name} (Custom: {c.tempMin}–{c.tempMax}°C, {c.humMin}–{c.humMax}%)
+                  </option>
+                ))}
+                <option value={CUSTOM_VEGETABLE_ID}>{CUSTOM_VEGETABLE_ID}</option>
               </select>
             </div>
 
@@ -514,9 +643,14 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 type="number"
                 step="0.5"
                 required
+                readOnly={selectedCropOption !== CUSTOM_VEGETABLE_ID}
                 value={tempMin}
                 onChange={(e) => setTempMin(e.target.value)}
-                className="font-mono-num w-full rounded-lg border border-[#D4DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                className={`font-mono-num w-full rounded-lg border border-[#D4DDD6] px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:text-white ${
+                  selectedCropOption !== CUSTOM_VEGETABLE_ID
+                    ? 'cursor-not-allowed bg-[#EEF3EF] dark:bg-neutral-900'
+                    : 'bg-white dark:bg-black'
+                }`}
               />
             </div>
 
@@ -529,9 +663,14 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 type="number"
                 step="0.5"
                 required
+                readOnly={selectedCropOption !== CUSTOM_VEGETABLE_ID}
                 value={tempMax}
                 onChange={(e) => setTempMax(e.target.value)}
-                className="font-mono-num w-full rounded-lg border border-[#D4DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                className={`font-mono-num w-full rounded-lg border border-[#D4DDD6] px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:text-white ${
+                  selectedCropOption !== CUSTOM_VEGETABLE_ID
+                    ? 'cursor-not-allowed bg-[#EEF3EF] dark:bg-neutral-900'
+                    : 'bg-white dark:bg-black'
+                }`}
               />
             </div>
 
@@ -544,9 +683,14 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 type="number"
                 step="0.5"
                 required
+                readOnly={selectedCropOption !== CUSTOM_VEGETABLE_ID}
                 value={humMin}
                 onChange={(e) => setHumMin(e.target.value)}
-                className="font-mono-num w-full rounded-lg border border-[#D4DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                className={`font-mono-num w-full rounded-lg border border-[#D4DDD6] px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:text-white ${
+                  selectedCropOption !== CUSTOM_VEGETABLE_ID
+                    ? 'cursor-not-allowed bg-[#EEF3EF] dark:bg-neutral-900'
+                    : 'bg-white dark:bg-black'
+                }`}
               />
             </div>
 
@@ -559,16 +703,21 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 type="number"
                 step="0.5"
                 required
+                readOnly={selectedCropOption !== CUSTOM_VEGETABLE_ID}
                 value={humMax}
                 onChange={(e) => setHumMax(e.target.value)}
-                className="font-mono-num w-full rounded-lg border border-[#D4DDD6] bg-white px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                className={`font-mono-num w-full rounded-lg border border-[#D4DDD6] px-2.5 py-2 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:text-white ${
+                  selectedCropOption !== CUSTOM_VEGETABLE_ID
+                    ? 'cursor-not-allowed bg-[#EEF3EF] dark:bg-neutral-900'
+                    : 'bg-white dark:bg-black'
+                }`}
               />
             </div>
           </div>
 
           {activePreset && (
             <p className="text-[11px] text-[#5F6E64]">
-              <strong>Agricultural Reference Note ({activePreset.name}):</strong> {activePreset.referenceNote} These reference values can be adjusted manually for your cold room or ambient storage.
+              <strong>Agricultural Reference Note ({activePreset.name}):</strong> {activePreset.referenceNote}
             </p>
           )}
 
@@ -591,7 +740,7 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
                 </span>
               ) : (
                 <span className="text-[#5F6E64]">
-                  Saving pushes new limits to <code className="font-mono">POST /api/thresholds</code> and updates the Arduino LCD.
+                  Choosing a preset automatically populates and syncs thresholds to <code className="font-mono">POST /api/thresholds</code> & Arduino LCD.
                 </span>
               )}
             </div>
@@ -606,6 +755,178 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
             </button>
           </div>
         </form>
+
+        {/* Reference Presets + Custom Vegetable Table */}
+        <div className="overflow-hidden rounded-xl border border-[#DCE5DE] bg-white dark:border-neutral-800">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#EDF2EE] bg-[#FAFBF9] px-4 py-2.5 dark:border-neutral-800">
+            <span className="text-xs font-bold text-[#113825]">
+              Vegetable Storage Limits Reference & Custom Table
+            </span>
+            <span className="text-[11px] text-[#5F6E64]">
+              Click any vegetable row to auto-load & sync to Arduino LCD
+            </span>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-[#F6F8F5] text-[10px] font-bold uppercase tracking-wider text-[#5F6E64]">
+                <tr>
+                  <th className="px-3.5 py-2.5">Vegetable</th>
+                  <th className="px-3.5 py-2.5">Min Temp (°C)</th>
+                  <th className="px-3.5 py-2.5">Max Temp (°C)</th>
+                  <th className="px-3.5 py-2.5">Min Humidity (%)</th>
+                  <th className="px-3.5 py-2.5">Max Humidity (%)</th>
+                  <th className="px-3.5 py-2.5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EDF2EE]">
+                {CROP_STORAGE_REFERENCES.filter((c) => c.id !== CUSTOM_VEGETABLE_ID).map((preset) => {
+                  const isActive =
+                    (sensor?.crop || selectedCropOption).toLowerCase() === preset.name.toLowerCase();
+                  return (
+                    <tr
+                      key={preset.id}
+                      onClick={() => handleVegetableChange(preset.id)}
+                      className={`row-hover cursor-pointer ${
+                        isActive ? 'bg-emerald-50/80 dark:bg-neutral-900' : ''
+                      }`}
+                    >
+                      <td className="px-3.5 py-2 font-semibold text-[#113825]">{preset.name}</td>
+                      <td className="font-mono-num px-3.5 py-2">{preset.tempMin}</td>
+                      <td className="font-mono-num px-3.5 py-2">{preset.tempMax}</td>
+                      <td className="font-mono-num px-3.5 py-2">{preset.humMin}</td>
+                      <td className="font-mono-num px-3.5 py-2">{preset.humMax}</td>
+                      <td className="px-3.5 py-2 text-right">
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            isActive
+                              ? 'bg-[#113825] text-white'
+                              : 'border border-[#D4DDD6] bg-[#F8FAF8] text-[#4A5A50]'
+                          }`}
+                        >
+                          {isActive ? 'Active' : 'Select'}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {customRows.map((row) => {
+                  const isActive =
+                    (sensor?.crop || selectedCropOption).toLowerCase() === row.name.toLowerCase();
+                  return (
+                    <tr
+                      key={`row-${row.name}`}
+                      onClick={() => handleVegetableChange(row.name)}
+                      className={`row-hover cursor-pointer ${
+                        isActive ? 'bg-emerald-50/80 dark:bg-neutral-900' : ''
+                      }`}
+                    >
+                      <td className="px-3.5 py-2 font-semibold text-[#113825]">
+                        {row.name}{' '}
+                        <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">
+                          CUSTOM
+                        </span>
+                      </td>
+                      <td className="font-mono-num px-3.5 py-2">{row.tempMin}</td>
+                      <td className="font-mono-num px-3.5 py-2">{row.tempMax}</td>
+                      <td className="font-mono-num px-3.5 py-2">{row.humMin}</td>
+                      <td className="font-mono-num px-3.5 py-2">{row.humMax}</td>
+                      <td className="px-3.5 py-2 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <span
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              isActive
+                                ? 'bg-[#113825] text-white'
+                                : 'border border-[#D4DDD6] bg-[#F8FAF8] text-[#4A5A50]'
+                            }`}
+                          >
+                            {isActive ? 'Active' : 'Select'}
+                          </span>
+                          <button
+                            type="button"
+                            title="Remove custom row"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              persistCustomRows(customRows.filter((r) => r.name !== row.name));
+                            }}
+                            className="rounded p-1 text-red-600 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+
+                {/* Custom Vegetable Entry Row at the End of the Table */}
+                <tr className="bg-[#FAFBF9] dark:bg-neutral-950">
+                  <td className="px-3.5 py-2.5">
+                    <input
+                      type="text"
+                      value={tableCustomName}
+                      onChange={(e) => setTableCustomName(e.target.value)}
+                      placeholder="Custom Vegetable..."
+                      className="w-full min-w-[130px] rounded-md border border-[#D4DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                    />
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tableCustomTMin}
+                      onChange={(e) => setTableCustomTMin(e.target.value)}
+                      aria-label="Custom Min Temp"
+                      className="font-mono-num w-20 rounded-md border border-[#D4DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                    />
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tableCustomTMax}
+                      onChange={(e) => setTableCustomTMax(e.target.value)}
+                      aria-label="Custom Max Temp"
+                      className="font-mono-num w-20 rounded-md border border-[#D4DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                    />
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tableCustomHMin}
+                      onChange={(e) => setTableCustomHMin(e.target.value)}
+                      aria-label="Custom Min Humidity"
+                      className="font-mono-num w-20 rounded-md border border-[#D4DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                    />
+                  </td>
+                  <td className="px-3.5 py-2.5">
+                    <input
+                      type="number"
+                      step="0.5"
+                      value={tableCustomHMax}
+                      onChange={(e) => setTableCustomHMax(e.target.value)}
+                      aria-label="Custom Max Humidity"
+                      className="font-mono-num w-20 rounded-md border border-[#D4DDD6] bg-white px-2 py-1 text-xs font-semibold text-[#1A201C] focus:border-[#1E6B43] focus:outline-none dark:border-neutral-700 dark:bg-black dark:text-white"
+                    />
+                  </td>
+                  <td className="px-3.5 py-2.5 text-right">
+                    <button
+                      type="button"
+                      disabled={syncing}
+                      onClick={() => void handleAddCustomTableRow()}
+                      className="btn-hover inline-flex items-center gap-1 rounded-lg bg-[#113825] px-3 py-1.5 text-[11px] font-bold text-white hover:bg-[#1E6B43] disabled:opacity-60 dark:bg-white dark:text-black"
+                    >
+                      <Plus className="h-3.5 w-3.5" />
+                      Add & Sync
+                    </button>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
     </section>
   );
