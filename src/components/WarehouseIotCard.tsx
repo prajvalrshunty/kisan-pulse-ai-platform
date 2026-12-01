@@ -33,6 +33,7 @@ import { IotSensorCharts } from './IotSensorCharts';
 interface WarehouseIotCardProps {
   iot: IotMonitorState;
   marketCropName?: string;
+  onIoTCropChange?: (cropName: string) => void;
   t: TranslationStrings;
   isDark?: boolean;
 }
@@ -47,7 +48,13 @@ interface CustomCropRow {
   humMax: number;
 }
 
-export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: WarehouseIotCardProps) {
+export function WarehouseIotCard({
+  iot,
+  marketCropName,
+  onIoTCropChange,
+  t,
+  isDark = false,
+}: WarehouseIotCardProps) {
   const {
     apiBaseUrl,
     setApiBaseUrl,
@@ -115,8 +122,18 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
       setHumMin(String(matched.humMin));
       setHumMax(String(matched.humMax));
     } else if (sensor.crop) {
-      const savedCustom = customRows.find((r) => r.name.toLowerCase() === sensor.crop.toLowerCase());
-      setSelectedCropOption(savedCustom ? savedCustom.name : CUSTOM_VEGETABLE_ID);
+      const existingCustom = customRows.find((r) => r.name.toLowerCase() === sensor.crop.toLowerCase());
+      if (!existingCustom) {
+        const hydrated: CustomCropRow = {
+          name: sensor.crop,
+          tempMin: sensor.tempMin,
+          tempMax: sensor.tempMax,
+          humMin: sensor.humMin,
+          humMax: sensor.humMax,
+        };
+        persistCustomRows([...customRows, hydrated]);
+      }
+      setSelectedCropOption(sensor.crop);
       setCustomCropName(sensor.crop);
       setTempMin(String(sensor.tempMin));
       setTempMax(String(sensor.tempMax));
@@ -133,6 +150,7 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
     hMinNum: number,
     hMaxNum: number
   ): Promise<{ ok: boolean; message: string }> => {
+    onIoTCropChange?.(cropName);
     setSyncing(true);
     const result = await saveThresholds({
       crop: cropName,
@@ -483,7 +501,7 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
           </div>
           <div className="font-mono-num mt-1 text-[10px] text-[#5F6E64]">
             {isConnected && sensor
-              ? `Allowed: ${sensor.tempMin}°C – ${sensor.tempMax}°C`
+              ? `Live DHT11 • Limit: ${sensor.tempMin}°C – ${sensor.tempMax}°C`
               : 'Sensor offline'}
           </div>
         </div>
@@ -499,7 +517,7 @@ export function WarehouseIotCard({ iot, marketCropName, t, isDark = false }: War
           </div>
           <div className="font-mono-num mt-1 text-[10px] text-[#5F6E64]">
             {isConnected && sensor
-              ? `Allowed: ${sensor.humMin}% – ${sensor.humMax}%`
+              ? `Live DHT11 • Limit: ${sensor.humMin}% – ${sensor.humMax}%`
               : 'Sensor offline'}
           </div>
         </div>

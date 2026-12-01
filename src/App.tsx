@@ -26,6 +26,7 @@ import { WarehouseIotCard } from './components/WarehouseIotCard';
 import { useIotMonitor } from './hooks/useIotMonitor';
 import { TRANSLATIONS, type Language } from './i18n/translations';
 import { generateCropPriceForecast, MIN_OBSERVATIONS_FOR_FORECAST } from './ml/forecaster';
+import { matchKramaCommodity } from './services/cropStorageConfig';
 import {
   fetchCommodityHistory,
   isObservationStale,
@@ -522,6 +523,20 @@ export default function App() {
     void loadHistoryForCommodity(selectedCommodityCode, selectedCommodity.name);
   };
 
+  const handleIoTCropChange = useCallback(
+    (cropName: string) => {
+      const matched = matchKramaCommodity(cropName, commodities);
+      if (matched && matched.code !== selectedCommodityCode) {
+        if (!VERIFIED_FORECAST_READY_CODES.has(matched.code)) {
+          setForecastReadyOnly(false);
+        }
+        setSelectedCommodityCode(matched.code);
+        setSelectedVarietyGrade('');
+      }
+    },
+    [commodities, selectedCommodityCode]
+  );
+
   const navItems: Array<{ id: NavTab; label: string; icon: typeof LayoutDashboard }> = [
     { id: 'dashboard', label: t.nav.dashboard, icon: LayoutDashboard },
     { id: 'predictor', label: t.nav.predictor, icon: Cpu },
@@ -825,6 +840,7 @@ export default function App() {
                 <WarehouseIotCard
                   iot={iot}
                   marketCropName={selectedCommodity.name}
+                  onIoTCropChange={handleIoTCropChange}
                   t={t}
                   isDark={isDark}
                 />

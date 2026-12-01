@@ -160,6 +160,43 @@ export function findCropPreset(cropName: string): CropStoragePreset | undefined 
   );
 }
 
+const KRAMA_CROP_ALIASES: Record<string, string[]> = {
+  'onion (dry bulb)': ['onion'],
+  'beans (green/snap)': ['beans', 'french beans', 'cluster beans', 'beans (whole)'],
+  'green chilli': ['green chilli', 'chilli', 'green chillies'],
+  okra: ['bhindi', 'ladies finger', 'lady finger', 'bhendi'],
+  bhindi: ['bhindi', 'ladies finger', 'okra'],
+  radish: ['radish', 'mooli'],
+  spinach: ['spinach', 'palak'],
+  capsicum: ['capsicum', 'bell pepper'],
+  brinjal: ['brinjal', 'eggplant'],
+};
+
+export function matchKramaCommodity<T extends { code: string; name: string }>(
+  cropName: string,
+  commodities: T[]
+): T | undefined {
+  const raw = cropName.trim().toLowerCase();
+  if (!raw || commodities.length === 0) return undefined;
+
+  const base = raw.replace(/\s*\([^)]*\)\s*/g, ' ').trim();
+  const candidates = [raw, base, ...(KRAMA_CROP_ALIASES[raw] || []), ...(KRAMA_CROP_ALIASES[base] || [])].filter(
+    Boolean
+  );
+
+  for (const term of candidates) {
+    const exact = commodities.find((c) => c.name.trim().toLowerCase() === term);
+    if (exact) return exact;
+  }
+  for (const term of candidates) {
+    const partial = commodities.find(
+      (c) => c.name.trim().toLowerCase().includes(term) || term.includes(c.name.trim().toLowerCase())
+    );
+    if (partial) return partial;
+  }
+  return undefined;
+}
+
 export interface ThresholdValidationInput {
   selectedOption: string;
   customCropName: string;

@@ -4,6 +4,7 @@ import {
   CROP_STORAGE_REFERENCES,
   CUSTOM_VEGETABLE_ID,
   evaluateStorageCondition,
+  matchKramaCommodity,
   validateStorageThresholds,
 } from './cropStorageConfig';
 import { normalizeSensorPayload } from './iotService';
@@ -208,5 +209,19 @@ describe('cropStorageConfig & IoT risk engine', () => {
     expect(advisory.sellingGuidance).toContain('upward trend');
     expect(advisory.sellingGuidance).toContain('stabilize cooling');
     expect(advisory.cropMismatchNote).toBeNull();
+  });
+
+  it('matches preset and custom vegetable names to KRAMA market commodities', () => {
+    const sampleCatalog = [
+      { code: '78', name: 'TOMATO' },
+      { code: '2', name: 'ONION' },
+      { code: '169', name: 'RADISH' },
+      { code: '154', name: 'BEANS' },
+      { code: '153', name: 'BHINDI' },
+    ];
+    expect(matchKramaCommodity('Onion (dry bulb)', sampleCatalog)?.code).toBe('2');
+    expect(matchKramaCommodity('Beans (green/snap)', sampleCatalog)?.code).toBe('154');
+    expect(matchKramaCommodity('radish', sampleCatalog)?.code).toBe('169');
+    expect(matchKramaCommodity('Okra', sampleCatalog)?.code).toBe('153');
   });
 });
