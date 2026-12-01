@@ -1,0 +1,169 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-serif: 'Instrument Serif', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f6f8f5;
+    color: #1a201c;
+    transition: background-color 220ms ease, color 220ms ease;
+  }
+
+  html.dark body {
+    background-color: #000000;
+    color: #ffffff;
+  }
+}
+
+.font-serif-display {
+  font-family: var(--font-serif);
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile hover & micro-interaction system */
+.card-hover {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    background-color 220ms ease;
+}
+
+.card-hover:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 26px -10px rgba(17, 56, 37, 0.16), 0 4px 10px -4px rgba(17, 56, 37, 0.08);
+  border-color: rgba(30, 107, 67, 0.45);
+}
+
+html.dark .card-hover:hover {
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.35);
+  border-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+.tile-hover {
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 200ms ease,
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+.tile-hover:hover {
+  transform: translateY(-4px) scale(1.015);
+  box-shadow: 0 10px 20px -8px rgba(17, 56, 37, 0.18);
+  border-color: #1e6b43;
+  background-color: #ffffff;
+}
+
+html.dark .tile-hover:hover {
+  box-shadow: 0 12px 24px -8px rgba(0, 0, 0, 0.85);
+  border-color: #ffffff !important;
+  background-color: #1a1a1a !important;
+}
+
+.btn-hover {
+  transition: transform 160ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.btn-hover:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px -4px rgba(13, 44, 29, 0.25);
+}
+
+html.dark .btn-hover:hover:not(:disabled) {
+  box-shadow: 0 6px 16px -4px rgba(255, 255, 255, 0.18);
+}
+
+.btn-hover:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.nav-pill-hover {
+  transition: transform 160ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.nav-pill-hover:hover {
+  transform: translateY(-1px);
+}
+
+.row-hover {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.row-hover:hover {
+  background-color: #eef6f0;
+  box-shadow: inset 3px 0 0 0 #1e6b43;
+}
+
+html.dark .row-hover:hover {
+  background-color: #171717 !important;
+  box-shadow: inset 3px 0 0 0 #ffffff;
+}
+
+/* Global Black & White Dark Mode Palette */
+html.dark .bg-white {
+  background-color: #0a0a0a !important;
+}
+
+html.dark .bg-\[\#F6F8F5\],
+html.dark .bg-\[\#FAFBF9\],
+html.dark .bg-\[\#F8FAF8\],
+html.dark .bg-\[\#F1F5F2\],
+html.dark .bg-\[\#F2F8F4\] {
+  background-color: #141414 !important;
+}
+
+html.dark .bg-\[\#113825\] {
+  background-color: #ffffff !important;
+  color: #000000 !important;
+}
+
+html.dark .border-\[\#DCE5DE\],
+html.dark .border-\[\#D4DDD6\],
+html.dark .border-\[\#E2E8E3\],
+html.dark .border-\[\#EDF2EE\],
+html.dark .border-\[\#E5ECE6\] {
+  border-color: #262626 !important;
+}
+
+html.dark .divide-\[\#EDF2EE\] > :not(:last-child) {
+  border-color: #222222 !important;
+}
+
+html.dark .text-\[\#113825\] {
+  color: #ffffff !important;
+}
+
+html.dark .text-\[\#1A201C\],
+html.dark .text-\[\#2C3830\] {
+  color: #e5e5e5 !important;
+}
+
+html.dark .text-\[\#4A5A50\],
+html.dark .text-\[\#5F6E64\],
+html.dark .text-\[\#6B7A70\],
+html.dark .text-\[\#7D8C82\] {
+  color: #a3a3a3 !important;
+}
+
+html.dark .text-\[\#1E6B43\] {
+  color: #ffffff !important;
+}
+
+html.dark input,
+html.dark select {
+  color-scheme: dark;
+}

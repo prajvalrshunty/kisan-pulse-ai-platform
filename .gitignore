@@ -1,0 +1,10 @@
+.vercel
+.env
+.env.local
+node_modules/
+dist/
+iot-backend/.env
+iot-backend/.venv/
+iot-backend/__pycache__/
+*.pyc
+*.tsbuildinfo
