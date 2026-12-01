@@ -165,6 +165,7 @@ const KRAMA_CROP_ALIASES: Record<string, string[]> = {
   'beans (green/snap)': ['beans', 'french beans', 'cluster beans', 'beans (whole)'],
   'green chilli': ['green chilli', 'chilli', 'green chillies'],
   okra: ['bhindi', 'ladies finger', 'lady finger', 'bhendi'],
+  okara: ['bhindi', 'ladies finger', 'lady finger', 'bhendi'],
   bhindi: ['bhindi', 'ladies finger', 'okra'],
   radish: ['radish', 'mooli'],
   spinach: ['spinach', 'palak'],

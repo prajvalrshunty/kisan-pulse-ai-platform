@@ -98,8 +98,8 @@ export function WarehouseIotCard({
   });
   const [tableCustomName, setTableCustomName] = useState<string>('');
   const [tableCustomTMin, setTableCustomTMin] = useState<string>('10');
-  const [tableCustomTMax, setTableCustomTMax] = useState<string>('25');
-  const [tableCustomHMin, setTableCustomHMin] = useState<string>('60');
+  const [tableCustomTMax, setTableCustomTMax] = useState<string>('35');
+  const [tableCustomHMin, setTableCustomHMin] = useState<string>('40');
   const [tableCustomHMax, setTableCustomHMax] = useState<string>('85');
   const [customFeedback, setCustomFeedback] = useState<{ ok: boolean; message: string } | null>(null);
 
@@ -122,17 +122,15 @@ export function WarehouseIotCard({
       setHumMin(String(matched.humMin));
       setHumMax(String(matched.humMax));
     } else if (sensor.crop) {
-      const existingCustom = customRows.find((r) => r.name.toLowerCase() === sensor.crop.toLowerCase());
-      if (!existingCustom) {
-        const hydrated: CustomCropRow = {
-          name: sensor.crop,
-          tempMin: sensor.tempMin,
-          tempMax: sensor.tempMax,
-          humMin: sensor.humMin,
-          humMax: sensor.humMax,
-        };
-        persistCustomRows([...customRows, hydrated]);
-      }
+      const hydrated: CustomCropRow = {
+        name: sensor.crop,
+        tempMin: sensor.tempMin,
+        tempMax: sensor.tempMax,
+        humMin: sensor.humMin,
+        humMax: sensor.humMax,
+      };
+      const filtered = customRows.filter((r) => r.name.toLowerCase() !== sensor.crop.toLowerCase());
+      persistCustomRows([...filtered, hydrated]);
       setSelectedCropOption(sensor.crop);
       setCustomCropName(sensor.crop);
       setTempMin(String(sensor.tempMin));
