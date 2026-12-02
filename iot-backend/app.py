@@ -76,6 +76,8 @@ state: dict[str, Any] = {
 
 last_valid_reading_monotonic: float = 0.0
 alert_active: bool = False
+last_alert_signature: tuple[Any, ...] | None = None
+last_alert_monotonic: float = 0.0
 
 
 def evaluate_storage_locked() -> tuple[bool, str, list[str]]:
@@ -403,7 +405,7 @@ def get_sensors():
 
 @app.post("/api/thresholds")
 def post_thresholds():
-    global alert_active
+    global alert_active, last_alert_signature, last_alert_monotonic
     body = request.get_json(silent=True)
     if not isinstance(body, dict):
         return jsonify({"ok": False, "error": "JSON request body is required"}), 400
@@ -434,6 +436,15 @@ def post_thresholds():
     telegram_payload: tuple[str, float, float, float, float, float, float, list[str]] | None = None
 
     with state_lock:
+        new_signature = (crop.lower(), round(t_min, 2), round(t_max, 2), round(h_min, 2), round(h_max, 2))
+        thresholds_changed = (
+            str(state["crop"]).lower() != crop.lower()
+            or float(state["temp_min"]) != round(t_min, 2)
+            or float(state["temp_max"]) != round(t_max, 2)
+            or float(state["hum_min"]) != round(h_min, 2)
+            or float(state["hum_max"]) != round(h_max, 2)
+        )
+
         state["crop"] = crop
         state["temp_min"] = round(t_min, 2)
         state["temp_max"] = round(t_max, 2)
@@ -441,17 +452,31 @@ def post_thresholds():
         state["hum_max"] = round(h_max, 2)
         state["sync_lcd"] = synced
 
-        # Reset alert latch when thresholds change so a new breach triggers fresh notification
-        alert_active = False
-        state["alert_sent"] = False
+        if thresholds_changed:
+            alert_active = False
+            state["alert_sent"] = False
 
         spoil_risk, status_label, reasons = evaluate_storage_locked()
         state["spoil_risk"] = spoil_risk
         state["status"] = status_label
         state["breach_reasons"] = reasons
 
-        if spoil_risk and state["hw_online"] and state["temp"] is not None and state["hum"] is not None:
+        now_mono = time.monotonic()
+        recently_alerted_same = (
+            last_alert_signature == new_signature and (now_mono - last_alert_monotonic) < 15.0
+        )
+
+        if (
+            spoil_risk
+            and not alert_active
+            and not recently_alerted_same
+            and state["hw_online"]
+            and state["temp"] is not None
+            and state["hum"] is not None
+        ):
             alert_active = True
+            last_alert_signature = new_signature
+            last_alert_monotonic = now_mono
             telegram_payload = (
                 crop,
                 float(state["temp"]),

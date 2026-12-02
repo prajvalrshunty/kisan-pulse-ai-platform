@@ -51,6 +51,7 @@ export function useIotMonitor(): IotMonitorState {
   const [lastPollAt, setLastPollAt] = useState<string | null>(null);
 
   const sampleCounterRef = useRef<number>(0);
+  const pollSeqRef = useRef<number>(0);
   const isMountedRef = useRef<boolean>(true);
 
   const setApiBaseUrl = useCallback((url: string) => {
@@ -78,9 +79,10 @@ export function useIotMonitor(): IotMonitorState {
   }, []);
 
   const pollOnce = useCallback(async () => {
+    const seq = ++pollSeqRef.current;
     try {
       const reading = await fetchIotSensors(apiBaseUrl);
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || seq !== pollSeqRef.current) return;
 
       setLastPollAt(
         new Date().toLocaleTimeString('en-IN', {
@@ -143,6 +145,8 @@ export function useIotMonitor(): IotMonitorState {
 
   const saveThresholds = useCallback(
     async (payload: ThresholdUpdatePayload): Promise<ThresholdUpdateResult> => {
+      // Invalidate any in-flight poll so stale thresholds cannot overwrite fresh saves
+      pollSeqRef.current += 1;
       const result = await postIotThresholds(apiBaseUrl, payload);
       if (result.ok) {
         if (result.sensor) {

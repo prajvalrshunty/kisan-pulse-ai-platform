@@ -370,15 +370,12 @@ export function evaluateStorageCondition(sensor: StorageEvalSensorInput | null):
     );
   }
 
-  if (violations.length > 0 || sensor.backendSpoilRisk) {
+  if (violations.length > 0) {
     return {
       condition: 'CRITICAL',
       label: 'CRITICAL / SPOILAGE RISK',
       spoilageRisk: true,
-      violations:
-        violations.length > 0
-          ? violations
-          : [`Backend flagged storage risk (${sensor.backendStatus || 'THRESHOLD CROSSED'}).`],
+      violations,
       warnings: [],
       summary: `${crop} storage has crossed safe threshold limits.`,
       qualityAdvice:
@@ -412,17 +409,13 @@ export function evaluateStorageCondition(sensor: StorageEvalSensorInput | null):
     );
   }
 
-  const backendUpper = (sensor.backendStatus || '').toUpperCase();
-  if (warnings.length > 0 || backendUpper === 'WARNING') {
+  if (warnings.length > 0) {
     return {
       condition: 'WARNING',
       label: 'WARNING',
       spoilageRisk: false,
       violations: [],
-      warnings:
-        warnings.length > 0
-          ? warnings
-          : ['Storage telemetry is near configured boundary limits.'],
+      warnings,
       summary: `${crop} storage is currently inside limits but approaching a threshold boundary.`,
       qualityAdvice:
         'Monitor cooling/humidity closely; prolonged drift across this boundary may reduce shelf life and grade quality.',

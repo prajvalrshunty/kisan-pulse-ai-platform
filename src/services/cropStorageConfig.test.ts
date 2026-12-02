@@ -172,6 +172,21 @@ describe('cropStorageConfig & IoT risk engine', () => {
     });
     expect(offline.condition).toBe('OFFLINE');
     expect(offline.label).toBe('HARDWARE OFFLINE');
+
+    const staleBackendFlagButInRange = evaluateStorageCondition({
+      hwOnline: true,
+      temp: 26.6,
+      hum: 59.6,
+      crop: 'Pumpkin',
+      tempMin: 10,
+      tempMax: 35,
+      humMin: 40,
+      humMax: 85,
+      backendSpoilRisk: true,
+      backendStatus: 'CRITICAL / SPOILAGE RISK',
+    });
+    expect(staleBackendFlagButInRange.condition).toBe('OPTIMAL');
+    expect(staleBackendFlagButInRange.spoilageRisk).toBe(false);
   });
 
   it('never exposes fake numeric readings when hw_online is false', () => {

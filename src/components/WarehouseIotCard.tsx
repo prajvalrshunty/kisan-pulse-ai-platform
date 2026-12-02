@@ -175,6 +175,7 @@ export function WarehouseIotCard({
   };
 
   const handleVegetableChange = (nextOption: string) => {
+    if (syncing) return;
     setSelectedCropOption(nextOption);
     setSyncFeedback(null);
     setCustomFeedback(null);
@@ -259,6 +260,7 @@ export function WarehouseIotCard({
 
   const handleAddCustomTableRow = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (syncing) return;
     setSyncFeedback(null);
     setCustomFeedback(null);
 
@@ -848,11 +850,12 @@ export function WarehouseIotCard({
                       <td className="px-3.5 py-2 text-right">
                         <button
                           type="button"
+                          disabled={syncing}
                           onClick={(e) => {
                             e.stopPropagation();
                             handleVegetableChange(preset.id);
                           }}
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-60 ${
                             isActive
                               ? 'bg-[#113825] text-white'
                               : 'border border-[#D4DDD6] bg-[#F8FAF8] text-[#4A5A50] hover:border-[#1E6B43]'
@@ -916,11 +919,12 @@ export function WarehouseIotCard({
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
+                            disabled={syncing}
                             onClick={(e) => {
                               e.stopPropagation();
                               handleVegetableChange(row.name);
                             }}
-                            className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase disabled:opacity-60 ${
                               isActive
                                 ? 'bg-[#113825] text-white'
                                 : 'border border-[#D4DDD6] bg-[#F8FAF8] text-[#4A5A50] hover:border-[#1E6B43]'
