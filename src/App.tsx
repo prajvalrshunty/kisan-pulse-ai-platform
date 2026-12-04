@@ -526,10 +526,11 @@ export default function App() {
   const handleIoTCropChange = useCallback(
     (cropName: string) => {
       const matched = matchKramaCommodity(cropName, commodities);
-      if (matched && matched.code !== selectedCommodityCode) {
-        if (!VERIFIED_FORECAST_READY_CODES.has(matched.code)) {
-          setForecastReadyOnly(false);
-        }
+      if (
+        matched &&
+        VERIFIED_FORECAST_READY_CODES.has(matched.code) &&
+        matched.code !== selectedCommodityCode
+      ) {
         setSelectedCommodityCode(matched.code);
         setSelectedVarietyGrade('');
       }

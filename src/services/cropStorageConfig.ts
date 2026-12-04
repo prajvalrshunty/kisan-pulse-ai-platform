@@ -190,10 +190,11 @@ export function matchKramaCommodity<T extends { code: string; name: string }>(
     if (exact) return exact;
   }
   for (const term of candidates) {
-    const partial = commodities.find(
-      (c) => c.name.trim().toLowerCase().includes(term) || term.includes(c.name.trim().toLowerCase())
-    );
-    if (partial) return partial;
+    if (term.length < 4) continue;
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const wordRegex = new RegExp(`\\b${escaped}\\b`, 'i');
+    const wordMatch = commodities.find((c) => wordRegex.test(c.name.trim()));
+    if (wordMatch) return wordMatch;
   }
   return undefined;
 }

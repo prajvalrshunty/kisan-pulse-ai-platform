@@ -226,17 +226,19 @@ describe('cropStorageConfig & IoT risk engine', () => {
     expect(advisory.cropMismatchNote).toBeNull();
   });
 
-  it('matches preset and custom vegetable names to KRAMA market commodities', () => {
+  it('matches preset and custom vegetable names to KRAMA market commodities without false substring hits', () => {
     const sampleCatalog = [
       { code: '78', name: 'TOMATO' },
       { code: '2', name: 'ONION' },
       { code: '169', name: 'RADISH' },
       { code: '154', name: 'BEANS' },
       { code: '153', name: 'BHINDI' },
+      { code: '999', name: 'MASH' },
     ];
     expect(matchKramaCommodity('Onion (dry bulb)', sampleCatalog)?.code).toBe('2');
     expect(matchKramaCommodity('Beans (green/snap)', sampleCatalog)?.code).toBe('154');
     expect(matchKramaCommodity('radish', sampleCatalog)?.code).toBe('169');
     expect(matchKramaCommodity('Okra', sampleCatalog)?.code).toBe('153');
+    expect(matchKramaCommodity('mashroom', sampleCatalog)).toBeUndefined();
   });
 });
